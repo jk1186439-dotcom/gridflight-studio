@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>航测格 GridFlight · 无人机航测飞行计划台</title>
+<meta name="description" content="目标 GSD 反推航高、航线方向自动比选、地形高差重叠衰减守卫、快门拖影限速、电池分架次。纯本地离线 PWA，免登录。">
+<meta name="theme-color" content="#f4f6f8">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="bg" aria-hidden="true"></div>
+<header class="top glass">
+  <div class="brand"><img src="assets/icon.svg" alt="" width="38" height="38">
+    <div><h1>航测格 <span>GridFlight</span></h1><p>飞之前，先把这架次算清</p></div>
+  </div>
+  <div class="top-actions">
+    <button id="themeBtn" type="button" aria-label="切换深浅色">深色</button>
+    <button id="resetBtn" type="button">重置示例</button>
+  </div>
+</header>
+<main>
+  <section class="hero glass">
+    <h2>目标精度 → 航高 → 航线 → 架次，一次算完</h2>
+    <p>填测区和想要的地面分辨率，自动反推航高、比选航线方向，并检查高处重叠衰减、快门拖影、拍照间隔、电池与存储卡——哪一项先卡住，直接告诉你。</p>
+    <div class="hero-stats" id="heroStats"></div>
+  </section>
+
+  <div class="layout">
+    <form class="panel glass" id="form" autocomplete="off">
+      <h3>1 · 相机与精度</h3>
+      <label>相机预设（示例参数，请按你的相机核对）
+        <select id="preset"></select></label>
+      <div class="grid2">
+        <label>传感器宽 mm<input id="sensorW" type="number" step="0.01" min="1"></label>
+        <label>传感器高 mm<input id="sensorH" type="number" step="0.01" min="1"></label>
+        <label>真实焦距 mm<input id="focal" type="number" step="0.1" min="1"></label>
+        <label>照片宽 px<input id="imgW" type="number" step="1" min="100"></label>
+      </div>
+      <div class="seg" role="tablist" aria-label="计算模式">
+        <button type="button" id="modeGsd">按目标 GSD</button>
+        <button type="button" id="modeAlt">按航高</button>
+      </div>
+      <div class="grid2">
+        <label>目标 GSD cm/px<input id="targetGsd" type="number" step="0.1" min="0.1"></label>
+        <label>航高 m（相对地面）<input id="altitude" type="number" step="1" min="5"></label>
+        <label>航高上限 m（自填）<input id="altCap" type="number" step="1" min="10"></label>
+        <label>测区最高点高差 m<input id="highGround" type="number" step="1" min="0"></label>
+      </div>
+
+      <h3>2 · 测区与重叠</h3>
+      <div class="grid2">
+        <label>测区长 m<input id="areaL" type="number" step="10" min="10"></label>
+        <label>测区宽 m<input id="areaW" type="number" step="10" min="10"></label>
+        <label>航向重叠 %<input id="frontOverlap" type="number" step="1" min="0" max="95"></label>
+        <label>旁向重叠 %<input id="sideOverlap" type="number" step="1" min="0" max="95"></label>
+      </div>
+      <label>航线方向
+        <select id="orientation">
+          <option value="auto">自动比选（总时长短者）</option>
+          <option value="long">沿长边飞</option>
+          <option value="short">沿短边飞</option>
+        </select></label>
+
+      <h3>3 · 速度、电池与存储</h3>
+      <div class="grid2">
+        <label>计划速度 m/s<input id="speed" type="number" step="0.5" min="0.5"></label>
+        <label>快门 1/ 秒<input id="shutterDenom" type="number" step="50" min="10"></label>
+        <label>最小拍照间隔 s<input id="minInterval" type="number" step="0.5" min="0.1"></label>
+        <label>允许拖影 px<input id="blurPx" type="number" step="0.1" min="0.1"></label>
+        <label>单块电池分钟<input id="batteryMin" type="number" step="1" min="1"></label>
+        <label>返航预留 %<input id="reservePct" type="number" step="5" min="0" max="90"></label>
+        <label>每张照片 MB<input id="photoMB" type="number" step="1" min="0.1"></label>
+        <label>存储卡 GB<input id="cardGB" type="number" step="1" min="1"></label>
+      </div>
+      <p class="note">平地、正射（云台 -90°）估算；地形、风、畸变与 RTK 未建模。起飞前请核对当地空域规则与障碍物，本工具不构成飞行许可。</p>
+    </form>
+
+    <section class="results">
+      <div class="panel glass">
+        <h3>航线示意</h3>
+        <div id="map" role="img" aria-label="航线网格示意图"></div>
+        <p class="note" id="mapNote"></p>
+      </div>
+      <div class="panel glass">
+        <h3>计划结果</h3>
+        <div class="cards" id="cards"></div>
+        <div id="warnings"></div>
+      </div>
+      <div class="panel glass">
+        <h3>航高三档对比</h3>
+        <div class="tablewrap"><table id="scenarios">
+          <thead><tr><th>方案</th><th>航高</th><th>GSD</th><th>照片</th><th>时长</th><th>架次</th><th>数据</th></tr></thead>
+          <tbody></tbody></table></div>
+      </div>
+      <div class="panel glass actions">
+        <h3>带走这份计划</h3>
+        <div class="btnrow">
+          <button id="copyBtn" type="button" class="primary">复制计划文本</button>
+          <button id="exportBtn" type="button">导出 JSON</button>
+          <label class="filebtn">导入 JSON<input id="importFile" type="file" accept="application/json" hidden></label>
+          <button id="printBtn" type="button">打印 / 存 PDF</button>
+        </div>
+        <p class="note" id="actionMsg" role="status"></p>
+      </div>
+    </section>
+  </div>
+</main>
+<footer>航测格 GridFlight · 纯本地计算，参数只存你的浏览器 · MIT 开源 · <a href="https://github.com/jk1186439-dotcom/gridflight-studio">GitHub</a></footer>
+<script src="core.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
